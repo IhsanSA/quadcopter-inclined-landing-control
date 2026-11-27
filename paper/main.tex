@@ -1,0 +1,175 @@
+\documentclass[conference,a4paper]{IEEEtran}
+\usepackage[T1]{fontenc}
+\usepackage{cite}
+\usepackage{microtype}
+\usepackage{amsmath,amssymb,graphicx,booktabs}
+\usepackage{balance}
+\usepackage[hidelinks]{hyperref}
+\hypersetup{pdftitle={Attitude and Altitude Control of an Electric Quadcopter Landing on Inclined Surfaces},
+ pdfsubject={Comparative simulation of collective and per-rotor ground-effect compensation}}
+\newcommand{\dg}{^{\circ}}
+\newcommand{\method}[1]{\mbox{#1}}
+\hyphenation{quad-cop-ter quad-ro-tor ground-ef-fect aero-dy-nam-ic}
+\begin{document}
+\title{Attitude and Altitude Control of an Electric Quadcopter Landing on Inclined Surfaces}
+\author{\IEEEauthorblockN{Anonymous author}}
+\maketitle
+
+\begin{abstract}
+A quadcopter can track its commanded altitude above an incline while reaching the ground late or sliding after touchdown. This study asks when rotor-specific ground-effect compensation improves both approach attitude and landing completion. A six-degree-of-freedom model of a 40-g electric quadcopter compares cascaded proportional--integral--derivative (PID) and linear quadratic integral (LQI) control. Each uses no correction, a collective correction, or a correction at each rotor. Of 70 combinations of slope, hover height, and heading, 64 have admissible starting geometry. Collective PID completes the most landings (49/64). Moving the correction to each rotor changes the pass count from 49 to 47 for PID and from 42 to 47 for LQI. Among geometries completed by both compensated modes, median peak tilt falls by 0.572 degrees for PID and 0.404 degrees for LQI. On the 36 geometries completed by all six methods, per-rotor LQI reduces mean rotor load energy from 4.38 to 3.32 J while increasing mean normal touchdown speed from 27.8 to 40.4 mm/s. At 25 and 30 degrees, both per-rotor controllers reach the surface and exceed the foot-slip limit in every admissible case. The ground-effect and contact models bound these results.
+\end{abstract}
+
+\begin{IEEEkeywords}
+quadcopters, ground effect, attitude control, altitude control, inclined landing
+\end{IEEEkeywords}
+
+\section{Introduction}
+A quadcopter descending over a slope encounters two distinct control problems. Before touchdown, unequal rotor clearances can redistribute thrust and tilt the airframe. After the first foot touches, the vehicle must acquire stable support while the rotors slow. A small error in vertical position can coexist with a large gap to the ground if the vehicle drifts downhill. A controller can therefore track altitude accurately and still fail to land.
+
+Experiments by Sanchez-Cuevas \textit{et al.} motivated ground-effect compensation for multirotor control~\cite{sanchez}. Caprace \textit{et al.} computed asymmetric rotor loads near a rooftop edge~\cite{caprace}. Yonezawa \textit{et al.} measured a slope-dependent torque imbalance on a four-rotor rig at constant thrust~\cite{yonezawa}. Xu \textit{et al.} evaluated feedback designs for flight in ground effect~\cite{xu}. Other approaches address the transition to support. Kooi and Babu{\v{s}}ka demonstrated a learned inclined-landing policy on a Crazyflie 2.1~\cite{kooi}. Bertoni \textit{et al.} evaluated actuated skids and a time-of-flight sensor in a software-in-the-loop simulation~\cite{bertoni}. These studies establish the importance of rotor loads and contact geometry. They leave open a practical choice for a fixed-foot vehicle with known terrain. Does correcting thrust at individual motors yield enough improvement over collective compensation to change the landing outcome?
+
+This study compares the two compensation schemes with an uncompensated baseline in each of two feedback families. A separate hover experiment quantifies the change in roll, pitch, and altitude caused by the modeled ground effect. The landing experiment maps stable support over slope, initial height, and heading. It then uses paired successful landings to measure the effect on approach tilt, altitude error, energy, and contact speed. The case registers retain the phase and cause of every failure.
+
+\section{Vehicle and Control Model}
+\subsection{Airframe, Geometry, and First Contact}
+The plant uses the 40-g Crazyflie 2.1 Brushless research configuration without propeller guards. Its principal inertias are $(1.8,2.4,3.0)\times10^{-5}$~kg\,m$^2$~\cite{grafe}. The propeller diameter is $D=55$~mm, and opposite motor axes are 100~mm apart~\cite{bitcraze}. The hub plane is 10~mm above the center of mass in the public geometry model~\cite{modelrepo}. Four feet lie below the motor axes at an assumed depth of 17~mm below the center of mass. Section~\ref{sec:disc} examines uncertainty in this dimension. The body envelope comprises a central box, four arms, and four motor housings.
+
+The plane rises along world $+x$ and passes through the target at the origin. Let $\mathbf n$ denote its upward unit normal, $\mathbf p_i$ a rotor-hub position, and $\mathbf b_3$ the thrust-axis unit vector. With the rotor disk normal to $\mathbf b_3$, the aerodynamic hub distance $h_i$ along the axis and the minimum normal clearance $g_i$ anywhere on the swept disk are
+\begin{align}
+ h_i & = \frac{\mathbf n^\mathsf{T}\mathbf p_i}{\mathbf n^\mathsf{T}\mathbf b_3}, \label{eq:h}\\
+ g_i & = \mathbf n^\mathsf{T}\mathbf p_i
+ -\frac{D}{2}\sqrt{1-(\mathbf n^\mathsf{T}\mathbf b_3)^2}. \label{eq:disk}
+\end{align}
+The implementation floors the denominator of~\eqref{eq:h} at 0.35 for extreme attitudes. The initial height $h_0$ is the vertical distance from the target to the center of the hub plane. With a level body centered over the target, first foot contact occurs at center-of-mass height $z_{\rm first}=d+x_{\rm up}\tan\alpha$, where $d$ is foot depth, $\alpha$ is slope angle, and $x_{\rm up}$ is the uphill foot's horizontal offset. Figure~\ref{fig:geometry} illustrates the two distance measures. The simulation detects first contact from the instantaneous position and attitude of all four feet.
+
+\begin{figure}[t]
+\centering\includegraphics[width=\columnwidth]{figures/geometry.pdf}
+\caption{Level vehicle at first foot contact on a $15\dg$ slope, viewed across the slope. Uphill is to the right. The vertical arrows give the aerodynamic hub distances. The short inclined arrow gives the uphill disk clearance $g$ along the surface normal.}
+\label{fig:geometry}
+\end{figure}
+
+\subsection{Thrust and Contact Dynamics}
+A nonlinear rigid-body model integrates translation and quaternion attitude. Each motor has a 50-ms first-order speed response, a maximum speed of 2900~rad/s, and rotor inertia $5\times10^{-8}$~kg\,m$^2$. The free-air thrust and load-torque curves are the measured cubic fits in~\cite[eqs. (9)--(10)]{grafe}. For rotor $i$, thrust equals the free-air value at its current speed multiplied by the empirical gain
+\begin{align}
+ e_i &= \frac{0.30}{1+[\max(0,h_i)/(0.42D)]^2}, \nonumber\\
+ G_i &= \max\{0.6,\,1+s[\bar e+c(e_i-\bar e)]\}, \label{eq:gain}
+\end{align}
+Here $\bar e$ is the four-rotor mean. Nominal amplitude $s=1$ and contrast $c=0.8$ are assumed. Setting $c=0$ removes differential thrust at fixed mean gain.
+
+A separate slope correction for load torque uses a coefficient of 0.117, fitted to the open-rotor rig's uphill/downhill power ratio of 1.062 at $h/D=1$ and $30\dg$~\cite[Fig.~9]{yonezawa}. The maximum ratio discrepancy at five other digitized points is 0.018. The rig's 0.24-m rotors each held 3.38~N. The vehicle hovers at 0.098~N per rotor. Below $1D$, the model holds the height-dependent torque correction at its $1D$ value. Predictions below this height extrapolate beyond the rig measurements. The rig checks the torque trend and leaves differential thrust at fixed speed on the smaller airframe uncertain.
+
+Each foot has unilateral normal stiffness 150~N/m and damping 1.3~N\,s/m. A tangential spring and damper (70~N/m and 0.50~N\,s/m) are limited by Coulomb friction with nominal coefficient $\mu=0.55$. The model records slip of each loaded foot separately from center-of-mass displacement during pivoting.
+
+\subsection{Feedback and Thrust Allocation}
+The cascaded proportional--integral--derivative (PID) controller converts height and attitude errors to rate corrections and applies inner proportional--integral feedback. Linear quadratic integral (LQI) control uses decoupled height, roll, pitch, and yaw channels linearized about hover. For each channel, a continuous-time Riccati equation gives gains on position or angle, rate, and integrated error for a normalized double integrator (Table~\ref{tab:gains}). Both families use the same horizontal position loop and hold heading. The nominal approach attitude is level. Position hold can command up to $5\dg$ of roll or pitch per axis. Integration freezes when the requested motor allocation saturates.
+
+\begin{table}[!htbp]
+\caption{Feedback gains in the normalized hover channels}
+\label{tab:gains}\centering\footnotesize
+\begin{tabular}{@{}lcc@{}}\toprule
+Channel & Cascaded PID $(k_o,k_p,k_i)$ & LQI $(k_y,k_{\dot y},k_I)$\\\midrule
+Height & $(4.5,8,12)$ & $(59.52,13.08,36.06)$\\
+Roll, pitch & $(9,15,35)$ & $(214.69,24.69,244.95)$\\
+Yaw & $(3,6,2)$ & $(21.19,8.39,9.49)$\\\bottomrule
+\end{tabular}
+\end{table}
+
+Let $\mathbf u=[T,M_x,M_y,M_z]^\mathsf{T}$ denote the requested force and moments. The nominal allocation matrix $B$ maps four free-air rotor thrusts to $\mathbf u$. The compensator predicts $\widehat G(h)=1+0.24/\{1+[\max(0,h)/(0.45D)]^2\}$. Its parameters differ from those of the plant in~\eqref{eq:gain}. The baseline (0) commands $B^{-1}\mathbf u$. Collective mode (C) divides $T$ by $\widehat G(\bar h)$ before allocation. Here $\bar h$ is the mean axial hub distance, which equals the distance at the hub-plane center for a plane. Per-rotor mode (R) divides each allocated thrust by $\widehat G(h_i)$. The gains of each feedback family, thrust limits, motor dynamics, and contact supervisor remain fixed across all three modes.
+
+\section{Experimental Protocol}
+\subsection{Flight Sequence and Acceptance Criteria}
+Each run starts over the target at free-air hover speed. Preparation lasts 1.80~s and measured hover lasts 0.65~s. A vertical descent with a nominal speed of 45~mm/s and finite acceleration ends 6~mm below the predicted level-body first-contact height. This reference uses nominal foot geometry even when the plant geometry varies. At first foot contact, the supervisor ramps the commanded motor speed to zero over 0.20~s.
+
+A pass requires the swept propeller disks and body envelope to retain at least 2~mm clearance throughout the run. The feet must first touch after descent begins, with cumulative slip no greater than 20~mm for any loaded foot. The angle between thrust axis and plane normal must stay within $65\dg$. Within 2~s of touchdown, the vehicle must sustain stable support for 0.20~s. At least three feet must each carry over 2~mN, center-of-mass speed must be at most 8~mm/s, angular speed at most 0.12~rad/s, and all motor speeds below 3\% of maximum. Total normal force must remain within $0.15mg$ of $mg\cos\alpha$. The simulation stops for an approach timeout if no foot reaches the plane 4~s beyond the planned approach window. An earlier clearance violation takes precedence over eventual stable support.
+
+\begin{figure*}[t]
+\centering\includegraphics[width=.97\textwidth]{figures/operating-map.pdf}
+\caption{Nominal landing outcomes. Each cell gives passes/admissible headings. A dash marks a cell with no admissible initial geometry. A black corner in a per-rotor panel marks a practical benefit over the corresponding collective mode at both tested headings. PID and LQI share the same geometries and acceptance limits.}
+\label{fig:map}
+\end{figure*}
+
+\subsection{Comparisons and Numerical Checks}
+The nominal grid crosses seven slopes ($0\dg$ through $30\dg$ in $5\dg$ steps), five initial heights ($h_0/D=0.75,1,1.25,1.5,2$), and two headings ($0\dg$ and $45\dg$ from uphill). This gives 70 geometries and 420 controller runs. A starting configuration with a foot already at the plane or clearance below the margin is inadmissible for all methods. A separate PID-0 hover test pairs the ground-effect model on and off at slopes $0\dg$, $10\dg$, and $20\dg$, heights $1D$ and $1.5D$, and both headings. This pair isolates the aerodynamic disturbance before contact.
+
+For each landing, peak tilt is the maximum angle between the thrust axis and world vertical from measured hover through first foot contact. Altitude error is the root-mean-square error (RMSE) in center-of-mass height relative to its vertical reference over the same samples. The normal approach speed is measured at the first foot to touch. Integrating rotor load power during hover, descent, and contact gives the mechanical load energy
+\begin{equation}
+ E_{\rm load}=\int_{t_{\rm hover}}^{t_{\rm end}}
+                 \sum_{i=1}^4 Q_{{\rm load},i}(t)\,\Omega_i(t)\,dt .
+ \label{eq:energy}
+\end{equation}
+
+Each C--R comparison pairs identical slope, height, and heading. Status changes use all admissible configurations. Changes in peak tilt, altitude RMSE, and load energy use only pairs in which both variants pass. A practical benefit requires a peak tilt reduction of at least $0.20\dg$, an altitude RMSE increase no greater than 1~mm, and a load-energy increase no greater than 3\%. These are design thresholds. Means across all six controllers use only geometries completed by all six. The deterministic grid represents selected operating points and gives no estimate of landing probability. Electrical energy would require a voltage--current model or synchronized measurements.
+
+The plant step is 1~ms and the control period is 4~ms. Geometry checks compare~\eqref{eq:disk} with 4096 perimeter samples per rotor. The baseline PID recovers free-air hover from a $2\dg$ roll and 5-mm height perturbation, yields symmetric thrust over a horizontal plane, and reaches four-foot support on a $10\dg$ slope. Both standard controllers complete a flat landing. The public \emph{Melon} free-flight log~\cite{busetto} supplies an independent propulsion check using 6499 samples in 65 time bins. The model predicts mean vertical body specific force with a $+2.66$~m/s$^2$ bias and 2.67~m/s$^2$ RMSE across the bin means. This discrepancy motivates a thrust-scale sensitivity test. The log contains no slope-touchdown measurements.
+
+\section{Results}
+\subsection{How the Slope Disturbs the Approach}
+At $h_0=D$ on level ground, activating ground effect adds 3.71~mm to the PID-0 hover altitude RMSE, with negligible roll or pitch change. At $20\dg$ and the same height, facing uphill adds $3.32\dg$ to peak pitch and negligible peak roll. Turning the vehicle to $45\dg$ distributes the disturbance across both body axes. Peak roll increases by $3.20\dg$ and peak pitch by $2.45\dg$. At $h_0=1.5D$ those increases fall to $1.27\dg$ and $0.96\dg$. Heading changes the projection of the rotor moment onto the body axes, and height changes the modeled load difference.
+
+\subsection{Landing Completion and Failure Mode}
+Six of the 70 geometries violate a starting condition for every controller. Of the remaining 384 runs (64 per method), 269 reach stable support and meet all criteria. The 115 failures comprise 80 approach timeouts, 4 early contacts, and 31 foot-slip violations. Figure~\ref{fig:map} gives the pass count over the grid. Table~\ref{tab:outcomes} partitions outcomes by method. PID-C completes all admissible geometries at the five tested slopes from $0\dg$ to $20\dg$, giving the highest total, 49/64.
+
+\begin{table}[!htbp]
+\caption{Landing outcomes for 64 admissible geometries per method}
+\label{tab:outcomes}\centering\footnotesize
+\input{tables/outcomes.tex}
+\end{table}
+
+Both R variants touch during preparation at $h_0=0.75D$ in two cases, $15\dg$ at a $45\dg$ heading and $20\dg$ at a $0\dg$ heading. At $20\dg$, LQI-R completes seven landings lost to timeout by LQI-C. For example, at $1.25D$ and heading $45\dg$, LQI-C times out (N-275). LQI-R touches 0.640~s after the descent command and stabilizes with 8.01~mm of foot slip (N-276). At $25\dg$ and $30\dg$, all six methods fail on every admissible geometry (8 and 7, respectively). Both R variants reach the surface and exceed the slip limit in all 15. Across successful nominal runs, the minimum observed disk and body clearances are 15.80 and 4.75~mm, respectively.
+
+\subsection{Attitude, Height, and Energy on Matched Landings}
+At $5\dg$ and $10\dg$, per-rotor compensation meets the practical-benefit thresholds at all five heights for both headings and feedback families. At $15\dg$, the same holds at $1D$, $1.25D$, $1.5D$, and $2D$. Table~\ref{tab:paired} gives within-geometry reductions (C minus R). For PID, R reduces median peak tilt by $0.572\dg$ across 47 jointly successful cases, including 37 practical benefits. For LQI, the reduction is $0.404\dg$ across 40 cases, including 30 practical benefits. The additional median improvements in altitude RMSE are 0.034 and 0.057~mm. The larger altitude correction occurs when collective compensation is first added to the baseline, with median reductions of 2.57~mm for PID and 4.11~mm for LQI on their respective jointly successful pairs.
+
+\begin{table}[!htbp]
+\caption{Paired comparisons of per-rotor and collective compensation}
+\label{tab:paired}\centering\footnotesize
+\input{tables/paired.tex}
+\end{table}
+
+Figure~\ref{fig:approach} shows cases N-227 and N-228, the LQI pair at $15\dg$, $1.5D$, and $45\dg$. Per-rotor compensation holds peak tilt to $0.054\dg$ and reaches first contact 1.06~s after the descent command. With collective compensation, the lowest foot gap increases from 2.86 to 8.50~mm between 1.20 and 1.86~s. During that interval the center moves from 28 to 56~mm downslope, with altitude error below 1~mm at both endpoints. The collective variant reaches first contact at 4.33~s with an approach peak tilt of $0.997\dg$. Both landings settle within 0.48~s of first contact.
+
+\begin{figure}[!htbp]
+\centering\includegraphics[width=\columnwidth]{figures/approach.pdf}
+\caption{Measured hover and approach for the LQI pair at $15\dg$, $h_0=1.5D$, heading $45\dg$. Time zero is the descent command. Each circle marks first foot contact and the end of that approach trace.}
+\label{fig:approach}
+\end{figure}
+
+On the 36 geometries that all controllers complete, the largest energy difference arises during descent (Table~\ref{tab:energy}). Per-rotor LQI shortens the mean descent interval from 1.52 to 0.97~s and lowers total mean rotor load energy from 4.38 to 3.32~J. At the same time, mean normal touchdown speed rises from 27.8 to 40.4~mm/s. PID shows the same trade-off. Comparing these means with the energy medians in Table~\ref{tab:paired} requires care. The means use one common set of 36 geometries, whereas each median uses within-geometry percentage changes for the jointly successful pairs of one family. The acceptance criteria impose no upper bound on contact speed.
+
+\begin{table}[!htbp]
+\caption{Mean phase energies and contact conditions on the 36 geometries completed by all six methods}
+\label{tab:energy}\centering\footnotesize
+\input{tables/energy.tex}
+\end{table}
+
+\section{Discussion and Limitations}\label{sec:disc}
+\subsection{Touchdown and Stable Support}
+The choice of controller depends on the endpoint. Collective PID gives the broadest nominal landing coverage in this grid. The paired comparisons favor rotor-level correction for approach tilt on moderate inclines. At first contact the same motor ramp acts in every case, but touchdown velocity, attitude, and foot loading can already differ. At $25\dg$, $1.5D$, and heading $0\dg$, PID-C times out (N-338). PID-R reaches the plane with 5.07~mm minimum body clearance and stops when accumulated foot slip reaches 20.04~mm (N-339). The last value is the recorded crossing of the 20-mm stop threshold. The simulator terminates at this crossing. For the nominal $\mu=0.55$, the ideal static friction angle is $\arctan\mu=28.8\dg$. Dynamic settling can exceed the slip limit below that angle.
+
+\subsection{Sensitivity to Aerodynamics and Foot Geometry}
+Nineteen one-at-a-time settings, including nominal, were tested at two geometries. The first used $10\dg$, $1.5D$, and heading $0\dg$. The second used $20\dg$, $1.25D$, and heading $45\dg$. This gives 228 runs. Table~\ref{tab:sensitivity} lists selected changes with all six variants at both geometries. Reducing foot depth from 17 to 13~mm results in five body-margin violations and seven approach timeouts. At 21~mm all 12 pass. The controller plans with the nominal foot depth in each case. For the 13-mm foot on the first geometry, PID-C reaches stable support but records 1.78~mm minimum body clearance (S-068), below the 2-mm threshold.
+
+\begin{table}[!htbp]
+\caption{Outcome counts at two sensitivity geometries (12 runs per setting)}
+\label{tab:sensitivity}\centering\footnotesize
+\input{tables/sensitivity.tex}
+\end{table}
+
+At the $10\dg$ geometry, changing the actual differential-thrust contrast from $c=0.8$ to $-0.5$ reverses the effect on attitude. PID-R goes from a $1.05\dg$ improvement in peak tilt over PID-C to a $1.32\dg$ deterioration. LQI-R goes from a $0.44\dg$ improvement to a $1.05\dg$ deterioration. Whether the rotor closer to the plane gains thrust at a given speed is therefore consequential on this platform. Constant-thrust rig data constrain the torque trend but do not establish that differential-thrust response.
+
+\subsection{Limits of Inference}
+The comparison evaluates two implementations. Collective compensation scales only the requested force before allocation. Per-rotor compensation acts after allocation and can also scale the moment commands. A uniform gain applied after allocation would isolate the contribution of local height information. A known plane, ideal state feedback, two headings, fixed gains and passive feet restrict transfer to other vehicles or surfaces. The ground-effect and contact parameters also lack a joint validation on a physical Brushless landing. Halving the plant step to 0.5~ms preserves the pass/fail outcome and cause in all 18 checks across three geometries. The maximum change in minimum body clearance is 0.155~mm.
+
+\balance
+\section{Conclusion}
+Collective PID completed 49 of 64 admissible simulated landings and provides the reference controller when the objective is the largest number of completed landings on the tested grid. Per-rotor correction reduced peak tilt at all tested heights on the $5\dg$ and $10\dg$ slopes for both headings and both feedback families. It also recovered seven LQI landings at $20\dg$. Those benefits came with higher mean contact speed on the common-success subset. At $25\dg$ and $30\dg$, foot slip prevented every locally compensated landing from meeting the acceptance criteria. Testing the result on hardware requires characterizing differential thrust, foot dimensions, and friction on the target surface.
+
+\section*{Reproducibility}
+The supplementary material includes an executed Jupyter notebook, the nominal and sensitivity case registers, and the numerical inputs for the figures and tables. The six controllers share a deterministic plant. The public free-flight check uses checksum-identified data. A complete rerun reproduces all eight released numerical tables to relative and absolute tolerances of $10^{-6}$.
+
+\section*{Acknowledgment}
+OpenAI ChatGPT assisted in writing simulation and analysis code and in drafting and editing the manuscript. The numerical comparisons were checked against the executed notebook and its case registers.
+
+\bibliographystyle{IEEEtran}
+\bibliography{references}
+\end{document}

@@ -1,0 +1,8 @@
+pemeriksaan,nilai,syarat,lulus
+Geometri & mixer,"cakram, bodi, kaki, diagonal, hover, alokasi",Semua assert lolos,True
+1. PID · hover udara bebas,"0.012 mm, 0.114°","Offset awal 5 mm / 2°. Error akhir <0.30 mm, tilt <0.12° sepanjang 0.20 s terakhir",True
+2. PID · ground effect datar,"ΔF 1.2e-16 N, error akhir 0.69 mm","Motor simetris, error <3 mm, gain dekat > jauh >1",True
+3. PID · touchdown di lereng 10°,"stabil, 4 kaki",Margin 2 mm dan tumpuan stabil,True
+Pendaratan datar PID,stabil,Lulus R1–R6,True
+Pendaratan datar LQI,stabil,Lulus R1–R6,True
+Daya mekanis hover,2.06 W vs 1.61 W,Minimal batas ideal momentum,True
