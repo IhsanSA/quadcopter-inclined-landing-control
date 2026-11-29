@@ -1,14 +1,14 @@
 # Attitude and Altitude Control of a Quadcopter Landing on Inclined Surfaces
 
-**Flight dynamics · Cascaded PID and LQI · Python simulation**
+**Flight dynamics · Cascaded PID and LQI · Simulation study**
 
 When a level quadcopter descends above a slope, its uphill rotors approach the surface first. This changes the thrust distribution and can tilt the vehicle before a foot touches down. This project asks whether correcting each rotor separately improves the approach and whether the vehicle then comes to rest without sliding.
 
 **49 of 64** admissible geometries passed with collective PID, the widest coverage of the six controllers. **Seven** LQI landings at 20° recovered when compensation moved from the center of the vehicle to each rotor. Both rotor-specific variants reached the surface at 25° and 30°, but every one of those landings exceeded the foot-slip limit.
 
-[![Open in Colab](https://colab.research.google.com/assets/colab-badge.svg)](https://colab.research.google.com/github/IhsanSA/quadcopter-inclined-landing-control/blob/main/paper/supplement/Quadcopter_Inclined_Landing.ipynb)
+[Study pseudocode](PSEUDOCODE.md) · [Case registers](paper/supplement/bukti/)
 
-[Simulation notebook](paper/supplement/Quadcopter_Inclined_Landing.ipynb) · [Research paper (PDF)](paper/Quadcopter_Inclined_Landing_IEEE.pdf) · [Portfolio poster (PDF)](Quadcopter_Portfolio_Poster.pdf) · [Editable poster](Quadcopter_Portfolio_Poster.pptx)
+[Research paper (PDF)](paper/Quadcopter_Inclined_Landing_IEEE.pdf) · [Portfolio poster (PDF)](Quadcopter_Portfolio_Poster.pdf) · [Editable poster](Quadcopter_Portfolio_Poster.pptx)
 
 > **Scope.** The model represents a 40 g Crazyflie 2.1 Brushless with fixed feet and known terrain. A measured free-flight log checks the propulsion model. Inclined touchdowns are simulated.
 
@@ -103,16 +103,9 @@ The aerodynamic model uses the distance from each hub along its thrust axis. Cle
 
 The released notebook reproduced eight result tables within absolute and relative tolerances of 10⁻⁶. The case-register checker covers 420 nominal runs, 228 sensitivity runs and seven baseline checks. Halving the simulation step from 1 ms to 0.5 ms preserved the outcome and failure cause in all 18 refinement runs. A separate calculation reconstructs the portfolio metrics directly from the nominal case register. [Verification commands and expected results](verification/README.md)
 
-## Reproduce the Study
+## Review the Study
 
-Open the Colab link above to inspect the notebook. The notebook is in Indonesian and the paper is in English. To repeat the verified calculation locally, use Python 3.12 in a fresh environment. From the repository root run the following commands with a new output directory for each replay.
-
-~~~bash
-python -m pip install -r paper/supplement/requirements.txt
-python paper/supplement/uji_proyek.py ulang --output results_replay
-~~~
-
-To check the archived results without installing simulation packages, run `python paper/supplement/uji_proyek.py periksa` and `python verification/check_portfolio.py`. The paper guide includes instructions to regenerate the tables and figures or compile the manuscript. [Reproduction guide](paper/README.md) · [LaTeX source](paper/main.tex) · [Editable manuscript](paper/Quadcopter_Inclined_Landing_IEEE.docx)
+The pseudocode describes the simulation sequence, controller cases, acceptance checks, and comparison logic. The archived case registers and paper preserve the reported outcomes. Email **ihsan.adinata.ee@gmail.com** to request access to the implementation code. [Pseudocode](PSEUDOCODE.md) · [Reproduction guide](paper/README.md) · [LaTeX source](paper/main.tex) · [Editable manuscript](paper/Quadcopter_Inclined_Landing_IEEE.docx)
 
 ## Demonstrated Engineering Skills
 
@@ -126,4 +119,4 @@ Rigid-body and contact modeling, feedback design and thrust allocation, swept-di
 
 ## Sources and License
 
-Original project code is covered by the [MIT License](LICENSE). The unpublished IEEE-style manuscript uses an anonymous byline. The [upstream flight benchmark](https://github.com/idsia-robotics/nanodrone-sysid-benchmark) supplies the source for the notebook’s binned propulsion check. Its repository did not list a license at the November 2026 review. Confirm the upstream reuse terms before redistributing that snapshot. [Bibliography](paper/references.bib)
+The public pseudocode and project materials are covered by the [MIT License](LICENSE). The unpublished IEEE-style manuscript uses an anonymous byline. The [upstream flight benchmark](https://github.com/idsia-robotics/nanodrone-sysid-benchmark) supplies the source for the notebook’s binned propulsion check. Its repository did not list a license at the November 2026 review. Confirm the upstream reuse terms before redistributing that snapshot. [Bibliography](paper/references.bib)
